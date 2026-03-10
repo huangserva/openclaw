@@ -598,6 +598,48 @@ describe("preflightDiscordMessage", () => {
     expect(result).not.toBeNull();
     expect(result?.wasMentioned).toBe(true);
   });
+
+  it("drops guild message when botUserId is undefined but mentionPatterns detect no mention", async () => {
+    const channelId = "channel-no-bot-id";
+    const guildId = "guild-1";
+    const message = createMessage({
+      id: "m-no-bot-1",
+      channelId,
+      content: "hello without mention",
+      author: { id: "user-1", bot: false, username: "SomeUser" },
+    });
+    const cfg = {
+      ...DEFAULT_CFG,
+      messages: {
+        groupChat: {
+          mentionPatterns: ["@coder"],
+        },
+      },
+    } as import("../../config/config.js").OpenClawConfig;
+
+    const result = await preflightDiscordMessage({
+      ...createPreflightArgs({
+        cfg,
+        discordConfig: {} as DiscordConfig,
+        data: createGuildEvent({
+          channelId,
+          guildId,
+          author: message.author,
+          message,
+        }),
+        client: createGuildTextClient(channelId),
+      }),
+      botUserId: undefined,
+      guildEntries: {
+        [guildId]: {
+          requireMention: true,
+          channels: { "*": { allow: true, requireMention: true } },
+        } as import("./allow-list.js").DiscordGuildEntryResolved,
+      },
+    });
+
+    expect(result).toBeNull();
+  });
 });
 
 describe("shouldIgnoreBoundThreadWebhookMessage", () => {
